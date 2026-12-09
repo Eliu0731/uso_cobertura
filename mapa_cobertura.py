@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as ndi
 from pyproj import Transformer
 import rasterio
+import capas_cobertura as cc
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 from rasterio.warp import reproject, Resampling
@@ -269,9 +270,11 @@ def _pastel(img, cx, cy, R, pct, pal, S, F, titulo="% de cobertura"):
 
 
 def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=None, autor=None,
-            tinte_relieve=1.9, exageracion=2.2, mostrar=True, quitar_clases=(), limites=None, titulo=None, subtitulo=None, fuente_limites=None, pastel=True):
+            tinte_relieve=1.9, exageracion=2.2, mostrar=True, quitar_clases=(), limites=None, titulo=None, subtitulo=None, fuente_limites=None, pastel=True,
+            pueblos=0, picos=0, montanas=0, rios=False, construida=False, carpeta_datos="datos_capas"):
     """provincia: nombre en Nominatim (p. ej. 'La Vega'). quitar_clases: códigos a ocultar (4 = vegetación inundada, 9 = nieve/hielo, 8 = suelo desnudo...);
-    sus píxeles pasan a la clase vecina y desaparecen de la leyenda. dem: ver cargar_datos ("cop30"/"gem15"/"terrarium"/propio)."""
+    sus píxeles pasan a la clase vecina y desaparecen de la leyenda. dem: ver cargar_datos ("cop30"/"gem15"/"terrarium"/propio).
+    pueblos/picos/montanas = n rótulos de cada tipo (GeoNames); rios / construida = True dibuja ríos (OpenStreetMap) / huella de edificios (Overture Maps); carpeta_datos = caché de esas capas."""
     global FUENTE_LIMITES
     FUENTE_LIMITES = limites          # p. ej. dict(archivo="provincias.gpkg", campo="TOPONIMIA") para usar el IGN en vez de OSM
     fuente_lim = fuente_limites or ("IGN (División Político-Administrativa 2023)" if limites else "OpenStreetMap")
@@ -321,6 +324,8 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=
     tile = np.zeros((CH_, CW, 3), np.float32); tile[oy:oy + h2, ox:ox + w2] = out
     can = can * (1 - big[..., None]) + tile * big[..., None]; del tile, big
     img = Image.fromarray(np.clip(can, 0, 255).astype(np.uint8)); del can
+    img = cc.dibujar(img, D, ox, oy, cs, S, lambda neg, s: _fuente("Bold" if neg else "Regular", int(s)), carpeta_datos, pueblos, picos, montanas, rios, construida,
+                     caja=(ox, oy, ox + w2, oy + h2))                       # capas opcionales sobre el mapa
     dr = ImageDraw.Draw(img); F = lambda n, s: _fuente(n, int(s * S))
     def centro(t, y, fo, fill=(10, 10, 10)): dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
     centro(titulo or provincia, 250, F("Bold", 330)); centro(subtitulo or "Uso y Cobertura", 640, F("Regular", 105)); centro(str(anio), 780, F("Regular", 105))
@@ -340,6 +345,8 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=
             r_, c_ = divmod(k, 4); dr.rectangle([CW - (380 - c_ * 62) * S, CH_ - (470 - r_ * 62) * S, CW - (322 - c_ * 62) * S, CH_ - (412 - r_ * 62) * S], fill=pal[c])
     cred = f"Fuente: Esri Land Cover {anio} (Sentinel-2, 10 m) y {nombre_dem(dem)} | Límite: {fuente_lim}" + (f" | {autor}" if autor else "") + " | Blender+Claude"
     centro(cred, (CH_ / S) - 170, F("Regular", 62), fill=(30, 30, 30))
+    extra = cc.fuentes_capas(pueblos, picos, montanas, rios, construida)
+    if extra: centro("Capas: " + "; ".join(extra), (CH_ / S) - 90, F("Regular", 62), fill=(30, 30, 30))
     img.convert("RGB").save(salida, quality=93)
     print("listo:", salida, img.size)
     if mostrar:
@@ -352,6 +359,9 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("provincia"); ap.add_argument("-o", "--salida")
     ap.add_argument("--anio", type=int, default=2024); ap.add_argument("--dem"); ap.add_argument("--autor", default=None)
-    ap.add_argument("--trabajo", default="trabajo_cobertura"); ap.add_argument("--quitar", type=int, nargs="*", default=[]); ap.add_argument("--limites"); ap.add_argument("--campo-limites"); ap.add_argument("--titulo"); ap.add_argument("--subtitulo"); a = ap.parse_args()
+    ap.add_argument("--trabajo", default="trabajo_cobertura"); ap.add_argument("--quitar", type=int, nargs="*", default=[]); ap.add_argument("--limites"); ap.add_argument("--campo-limites"); ap.add_argument("--titulo"); ap.add_argument("--subtitulo")
+    ap.add_argument("--pueblos", type=int, default=0); ap.add_argument("--picos", type=int, default=0); ap.add_argument("--montanas", type=int, default=0)
+    ap.add_argument("--rios", action="store_true"); ap.add_argument("--construida", action="store_true"); ap.add_argument("--datos", default="datos_capas"); a = ap.parse_args()
     generar(a.provincia, a.salida, a.trabajo, a.anio, a.dem, a.autor, mostrar=False, quitar_clases=tuple(a.quitar),
-            limites=dict(archivo=a.limites, campo=a.campo_limites) if a.limites else None, titulo=a.titulo, subtitulo=a.subtitulo)
+            limites=dict(archivo=a.limites, campo=a.campo_limites) if a.limites else None, titulo=a.titulo, subtitulo=a.subtitulo,
+            pueblos=a.pueblos, picos=a.picos, montanas=a.montanas, rios=a.rios, construida=a.construida, carpeta_datos=a.datos)

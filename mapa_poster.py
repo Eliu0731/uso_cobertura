@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as ndi
 import mapa_cobertura as mc
+import capas_cobertura as cc
 
 CREMA = (245, 240, 228)
 TINTA = (38, 34, 30)
@@ -54,12 +55,14 @@ def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=202
                    quitar_clases=(), limites=None, titulo=None, subtitulo="Uso y Cobertura", fuente_limites=None, orientacion="auto",
                    lado_largo=6000, elaboracion=None, mostrar=True,
                    blender=None, muestras=40, gpu=False, ancho_render=3600, azimut=315, elevacion=26, exageracion_bl=None, sol=4.2, ambiente=0.75,
-                   forge3d=False, reutilizar_render=False, exageracion_f3d=2.0, sol_f3d=8.0, ambiente_f3d=3.5, elevacion_f3d=40, gamma_f3d=2.2):
+                   forge3d=False, reutilizar_render=False, exageracion_f3d=2.0, sol_f3d=8.0, ambiente_f3d=3.5, elevacion_f3d=40, gamma_f3d=2.2,
+                   pueblos=0, picos=0, montanas=0, rios=False, construida=False, carpeta_datos="datos_capas"):
     """blender: ruta al ejecutable (p. ej. el que devuelve mapa_blender.instalar_blender()) -> el relieve se renderiza con Blender/Cycles en vista cenital;
     sin él se usa un sombreado de relieve en Python. muestras/ancho_render/gpu/azimut/elevacion/exageracion_bl solo afectan al render Blender.
     forge3d=True: el relieve se renderiza con la biblioteca forge3d (pip install forge3d; path tracing en GPU vía wgpu, o por CPU si no hay GPU);
     ancho_render controla los píxeles del render. Los parámetros *_f3d ajustan exageración, sol, luz ambiente, elevación del sol y gamma del color.
-    orientacion: 'auto' (según la forma de la provincia), 'horizontal' o 'vertical'. lado_largo: px del lado mayor (6000 = 3:2 a 200 dpi, 30 cm)."""
+    orientacion: 'auto' (según la forma de la provincia), 'horizontal' o 'vertical'. lado_largo: px del lado mayor (6000 = 3:2 a 200 dpi, 30 cm).
+    pueblos/picos/montanas = n rótulos de cada tipo (GeoNames); rios / construida = True dibuja ríos (OpenStreetMap) / huella de edificios (Overture Maps); carpeta_datos = caché de esas capas."""
     mc.FUENTE_LIMITES = limites
     elaboracion = elaboracion or ("Blender+Claude" if blender else ("forge3d+Claude" if forge3d else "Claude"))
     fuente_lim = fuente_limites or ("IGN (División Político-Administrativa 2023)" if limites else "OpenStreetMap")
@@ -119,7 +122,7 @@ def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=202
         mf = np.asarray(mk.resize((w2, h2), Image.LANCZOS))[::f_, ::f_] > 127
         zz = np.where(mf, zz, float(zz[mf].min()) if mf.any() else 0.0).astype(np.float32)
         col = np.zeros(zz.shape + (3,), np.float32)
-        for c, cc in pal.items(): col[cl == c] = cc
+        for c, _col in pal.items(): col[cl == c] = _col
         col = np.power(col / 255.0, gamma_f3d)
         alb = np.dstack([col, np.ones(zz.shape, np.float32)]).astype(np.float32); del col
         Hh, Ww = zz.shape; csf = cs * f_; RW = int(min(ancho_render, Ww)); RH = int(round(RW * Hh / Ww)); ps = csf * Ww / RW
@@ -203,6 +206,8 @@ def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=202
         rr = src_rgba.resize((fw, fh_), res); img.paste(rr.convert("RGB"), (ox, oy), rr.getchannel("A"))
     else:
         img.paste(Image.fromarray(out).resize((fw, fh_), res), (ox, oy), mk.resize((fw, fh_), Image.LANCZOS))
+    img = cc.dibujar(img, D, ox, oy, cs / sc, u * 1.2, lambda neg, s: _fuente("Medium" if neg else "Regular", int(s)), carpeta_datos, pueblos, picos, montanas, rios, construida,
+                     caja=(ox, oy, ox + fw, oy + fh_))                      # capas opcionales sobre el mapa
     dr = ImageDraw.Draw(img)
 
     # leyenda
@@ -224,6 +229,8 @@ def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=202
         dr.text((xs0 + i * ancho / 4 - (0 if i == 0 else dr.textlength(t, font=fc) / 2 if i < 4 else dr.textlength("0", font=fc) / 2), ys0 + hb + 14 * u), t, font=fc, fill=TINTA)
     filas = [("COBERTURA", f"Esri | Impact Observatory, Sentinel-2 10 m, {anio}"), ("RELIEVE", mc.nombre_dem(dem)),
              ("LÍMITES", fuente_lim), ("ELABORACIÓN", elaboracion)]
+    _ex = cc.fuentes_capas(pueblos, picos, montanas, rios, construida)
+    if _ex: filas.insert(3, ("CAPAS", "; ".join(_ex)))
     yy = ys0 + hb + 120 * u; fcc = _fuente("Regular", 44 * u)
     for a, b in filas:
         _texto(dr, (m, yy), a, fcc, GRIS, tracking=0.10)
@@ -241,5 +248,8 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(); ap.add_argument("provincia"); ap.add_argument("-o", "--salida"); ap.add_argument("--anio", type=int, default=2024)
     ap.add_argument("--trabajo", default="trabajo_cobertura"); ap.add_argument("--ign", action="store_true", help="usar provincias.gpkg (IGN)"); ap.add_argument("--blender"); ap.add_argument("--forge3d", action="store_true"); ap.add_argument("--muestras", type=int, default=40); ap.add_argument("--ancho-render", type=int, default=3600)
+    ap.add_argument("--pueblos", type=int, default=0); ap.add_argument("--picos", type=int, default=0); ap.add_argument("--montanas", type=int, default=0)
+    ap.add_argument("--rios", action="store_true"); ap.add_argument("--construida", action="store_true"); ap.add_argument("--datos", default="datos_capas")
     a = ap.parse_args()
-    generar_poster(a.provincia, a.salida, a.trabajo, a.anio, limites=dict(archivo="provincias.gpkg", campo="TOPONIMIA") if a.ign else None, mostrar=False, blender=a.blender, muestras=a.muestras, ancho_render=a.ancho_render, forge3d=a.forge3d)
+    generar_poster(a.provincia, a.salida, a.trabajo, a.anio, limites=dict(archivo="provincias.gpkg", campo="TOPONIMIA") if a.ign else None, mostrar=False, blender=a.blender, muestras=a.muestras, ancho_render=a.ancho_render, forge3d=a.forge3d,
+                    pueblos=a.pueblos, picos=a.picos, montanas=a.montanas, rios=a.rios, construida=a.construida, carpeta_datos=a.datos)

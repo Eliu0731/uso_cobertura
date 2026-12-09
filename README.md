@@ -9,7 +9,16 @@ Dos diseños, los dos con relieve sombreado en Python o renderizado en Blender (
 - **Póster** (`mapa_poster.py`): fondo crema, título a la izquierda, leyenda «porcentaje del territorio», barra de escala y créditos; horizontal o vertical según la forma de la provincia.
 
 ## Uso
-**Colab:** abre `mapa_cobertura_colab.ipynb` (botón de arriba), ejecuta las celdas en orden (clona el repositorio solo) y cambia `PROVINCIA`.
+**Colab:** abre `mapa_cobertura_colab.ipynb` (botón de arriba), ejecuta las celdas en orden (clona el repositorio solo y trae siempre la última versión del código). La celda **Panel** (`panel_cobertura.mostrar()`) muestra una lista desplegable con las 32 provincias, el tipo de mapa (con pastel, póster o 3D con Blender), año, relieve, calidad y las casillas de capas; la celda siguiente es la alternativa por código (`PROVINCIA = …`).
+
+**Capas opcionales (pueblos, picos, montañas, ríos, huella construida)**, en el mapa con pastel y en el póster:
+```python
+generar("Pedernales", limites=lim, pueblos=6, picos=4, montanas=3, rios=True, construida=True)
+generar_poster("Pedernales", limites=lim, pueblos=6, picos=4, construida=True, carpeta_datos="datos_capas")
+```
+`pueblos`/`picos`/`montanas` = cuántos rótulos de cada tipo (GeoNames; no se pisan entre sí); `rios=True` dibuja los ríos de OpenStreetMap; `construida=True` dibuja los edificios (Overture Maps / OpenStreetMap). Los datos se descargan una vez por provincia y quedan en `carpeta_datos`; si una capa no está disponible el mapa sale sin ella. Las capas activas se añaden a los créditos. En terminal: `--pueblos 6 --picos 4 --montanas 3 --rios --construida`. El mapa 3D de Blender todavía no admite capas.
+
+**Panel en Python/Jupyter:** `import panel_cobertura as pc; pc.mostrar()` (o `pc.generar_una("PEDERNALES", "poster", pueblos=6)` sin interfaz).
 
 **Python:**
 ```python
@@ -37,11 +46,13 @@ Cada provincia tarda varios minutos la primera vez (descarga de cobertura y reli
 - Cobertura: Esri Land Cover 10 m (CC BY 4.0), citar a Esri / Impact Observatory.
 - Relieve: Copernicus GLO-30; opcionalmente GEM-15 © Google (CC BY 4.0) o AWS Terrain Tiles.
 - Límites: IGN (`provincias.gpkg`, `municipios.gpkg`).
+- Capas opcionales: GeoNames (CC BY 4.0), OpenStreetMap (ODbL), Overture Maps (ver la licencia de cada capa).
 - Tipografía: Fira Sans y Liberation Serif (carpeta `fuentes/`, licencia OFL).
 
 ## Cambios
 - 27-nov-2026: se quitó la bandera; subtítulo por defecto «Uso y Cobertura»; créditos «Fuente: Esri Land Cover … y Copernicus GLO-30 | Límite: … | Blender+Claude».
 - 28-nov-2026: estilo póster (`mapa_poster.py`).
-- Después: selector de DEM (`dem=`), niveles de calidad, relieve en Blender y forge3d (experimental).
+- Panel de Colab con lista de provincias y capas opcionales (pueblos, picos, montañas, ríos, huella construida); el cuaderno actualiza el código si ya estaba clonado.
+- Antes: selector de DEM (`dem=`), niveles de calidad, relieve en Blender y forge3d (experimental).
 
 Los relieves hipsométricos, alpino y de ríos viven en otro repositorio: [Relieve-de-provincias-de-RD-](https://github.com/Eliu0731/Relieve-de-provincias-de-RD-).
