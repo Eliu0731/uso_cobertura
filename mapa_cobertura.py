@@ -139,7 +139,7 @@ def _terrarium(bb, z=13):
     return mos, from_origin(x0 * 256 * res - c / 2, c / 2 - y0 * 256 * res, res, res)
 
 
-def cargar_datos(provincia, trabajo="trabajo_cobertura", anio=2024, dem=None, quitar_clases=(), sin_lc=False):
+def cargar_datos(provincia, trabajo="trabajo_cobertura", anio=2025, dem=None, quitar_clases=(), sin_lc=False):
     """Descarga/lee límite, cobertura Esri y DEM. Devuelve dict con lc (10 m), z (10 m), rejilla y polígonos.
     dem: None/"cop30" (Copernicus GLO-30, defecto), "gem15" (GEM-15 de Google, 15 m), "terrarium" (AWS Terrain Tiles/SRTM, ~19 m)
          o GeoTIFF propios (cualquier CRS) separados por ";"."""
@@ -269,7 +269,7 @@ def _pastel(img, cx, cy, R, pct, pal, S, F, titulo="% de cobertura"):
             dr.text((lx if lado > 0 else lx - dr.textlength(t, font=fi), ly - 30 * S), t, font=fi, fill=(55, 65, 95))
 
 
-def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=None, autor=None,
+def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2025, dem=None, autor=None,
             tinte_relieve=1.9, exageracion=2.2, mostrar=True, quitar_clases=(), limites=None, titulo=None, subtitulo=None, fuente_limites=None, pastel=True,
             pueblos=0, picos=0, montanas=0, rios=False, construida=False, carpeta_datos="datos_capas"):
     """provincia: nombre en Nominatim (p. ej. 'La Vega'). quitar_clases: códigos a ocultar (4 = vegetación inundada, 9 = nieve/hielo, 8 = suelo desnudo...);
@@ -358,7 +358,7 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("provincia"); ap.add_argument("-o", "--salida")
-    ap.add_argument("--anio", type=int, default=2024); ap.add_argument("--dem"); ap.add_argument("--autor", default=None)
+    ap.add_argument("--anio", type=int, default=2025); ap.add_argument("--dem"); ap.add_argument("--autor", default=None)
     ap.add_argument("--trabajo", default="trabajo_cobertura"); ap.add_argument("--quitar", type=int, nargs="*", default=[]); ap.add_argument("--limites"); ap.add_argument("--campo-limites"); ap.add_argument("--titulo"); ap.add_argument("--subtitulo")
     ap.add_argument("--pueblos", type=int, default=0); ap.add_argument("--picos", type=int, default=0); ap.add_argument("--montanas", type=int, default=0)
     ap.add_argument("--rios", action="store_true"); ap.add_argument("--construida", action="store_true"); ap.add_argument("--datos", default="datos_capas"); a = ap.parse_args()

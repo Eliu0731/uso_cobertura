@@ -34,7 +34,7 @@ generar_poster("La Vega", limites=lim, blender=ruta, gpu=True)   # póster con e
 Instalar dependencias: `pip install -r requirements.txt`. Blender se descarga con `mapa_blender.instalar_blender()` (~350 MB, una vez).
 
 ## Parámetros principales
-`anio` (2017–2024), `quitar_clases` (códigos a ocultar), `titulo`/`subtitulo`, `tinte_relieve`, `exageracion`, `dem`, `pastel`, `limites=dict(archivo=..., campo=...)`. Varias unidades: `"Santo Domingo + Distrito Nacional"` con `titulo="Santo Domingo"`.
+`anio` (2017–2025; por defecto 2025), `quitar_clases` (códigos a ocultar), `titulo`/`subtitulo`, `tinte_relieve`, `exageracion`, `dem`, `pastel`, `limites=dict(archivo=..., campo=...)`. Varias unidades: `"Santo Domingo + Distrito Nacional"` con `titulo="Santo Domingo"`.
 
 Clases: 1 agua · 2 árboles (cobertura boscosa) · 4 vegetación inundada · 5 cultivos · 7 construido · 8 suelo desnudo · 9 nieve/hielo · 10 nubes · 11 pastizal. Los porcentajes del pastel se calculan solo sobre las clases visibles (con `quitar_clases` se renormalizan) y salen de una muestra de la rejilla, no del conteo exhaustivo de píxeles.
 

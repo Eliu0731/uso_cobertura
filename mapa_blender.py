@@ -42,7 +42,7 @@ def _comando_blender(params, blender, script="render_bl.py"):
                          "En tu PC:  pip install bpy   (Python 3.11/3.13)  o instala Blender y pasa blender=r'C:\\...\\blender.exe'.")
 
 
-def generar_blender(provincia, salida=None, trabajo="trabajo_blender", anio=2024, dem=None, autor=None,
+def generar_blender(provincia, salida=None, trabajo="trabajo_blender", anio=2025, dem=None, autor=None,
                     quitar_clases=(), ocultar_vacias=True, ancho=3600, muestras=40, azimut=60, elevacion=34, exageracion=None,
                     sol=2.0, ambiente=0.5, gpu=False, blender=None, mostrar=True, pastel=True, render_existente=None, capa=None, limites=None, fuente_limites=None):
     """ancho: px del render (3600 = alta calidad; 1800 = borrador rápido). azimut: de dónde viene el sol (60 = ENE, sombra a la izquierda;

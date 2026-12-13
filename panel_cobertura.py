@@ -13,7 +13,7 @@ LIMITES = dict(archivo=os.path.join(AQUI, "provincias.gpkg"), campo="TOPONIMIA")
 DEMS = {"Copernicus GLO-30 (30 m)": "cop30", "GEM-15 de Google (15 m, más detalle)": "gem15", "SRTM / Terrarium (~19 m)": "terrarium"}
 CALIDAD_POSTER = {"borrador (3000 px)": 3000, "buena (4500 px)": 4500, "impresión 30 cm (6000 px)": 6000}
 CALIDAD_3D = {"borrador (1800 px, 16 muestras)": (1800, 16), "buena (3000 px, 32 muestras)": (3000, 32), "alta (3600 px, 40 muestras)": (3600, 40)}
-ANIOS = list(range(2024, 2016, -1))
+ANIOS = list(range(2025, 2016, -1))
 
 
 def provincias():
@@ -31,7 +31,7 @@ def nombre_gpu():
     except Exception: return None
 
 
-def generar_una(provincia, tipo="pastel", anio=2024, dem="cop30", calidad=None, titulo=None, subtitulo=None, autor=None, progreso=None, blender=None, gpu=False,
+def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, titulo=None, subtitulo=None, autor=None, progreso=None, blender=None, gpu=False,
                 carpeta="salidas_cobertura", trabajo="trabajo_cobertura", carpeta_datos="datos_capas",
                 pueblos=0, picos=0, montanas=0, rios=False, construida=False, relieve_bl=False, orientacion="auto"):
     """Genera UN mapa y devuelve la ruta del archivo. tipo: "pastel", "poster" o "3d". Las capas (pueblos…construida) valen para "pastel" y "poster"."""
@@ -65,7 +65,7 @@ def mostrar(carpeta="salidas_cobertura"):
     est = {"description_width": "120px"}; ancho = W.Layout(width="440px")
     dd_prov = W.Dropdown(options=provincias(), description="Provincia", layout=ancho, style=est)
     tb_tipo = W.ToggleButtons(options=[("Mapa con pastel", "pastel"), ("Póster", "poster"), ("3D (Blender)", "3d")], description="Tipo", style={"description_width": "120px", "button_width": "150px"})
-    dd_anio = W.Dropdown(options=ANIOS, value=2024, description="Año (Esri)", layout=W.Layout(width="260px"), style=est)
+    dd_anio = W.Dropdown(options=ANIOS, value=2025, description="Año (Esri)", layout=W.Layout(width="260px"), style=est)
     dd_dem = W.Dropdown(options=list(DEMS.items()), value="cop30", description="Relieve (DEM)", layout=ancho, style=est)
     dd_cal = W.Dropdown(options=list(CALIDAD_POSTER), value="impresión 30 cm (6000 px)", description="Calidad", layout=ancho, style=est)
     dd_ori = W.Dropdown(options=[("automática", "auto"), ("vertical", "vertical"), ("horizontal", "horizontal")], description="Orientación", layout=W.Layout(width="300px"), style=est)

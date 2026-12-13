@@ -51,7 +51,7 @@ def _escala_nice(m_por_px, ancho_obj_px):
     return 100
 
 
-def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=2024, dem=None, tinte_relieve=1.35, exageracion=2.0,
+def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=2025, dem=None, tinte_relieve=1.35, exageracion=2.0,
                    quitar_clases=(), limites=None, titulo=None, subtitulo="Uso y Cobertura", fuente_limites=None, orientacion="auto",
                    lado_largo=6000, elaboracion=None, mostrar=True,
                    blender=None, muestras=40, gpu=False, ancho_render=3600, azimut=315, elevacion=26, exageracion_bl=None, sol=4.2, ambiente=0.75,
@@ -246,7 +246,7 @@ def generar_poster(provincia, salida=None, trabajo="trabajo_cobertura", anio=202
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser(); ap.add_argument("provincia"); ap.add_argument("-o", "--salida"); ap.add_argument("--anio", type=int, default=2024)
+    ap = argparse.ArgumentParser(); ap.add_argument("provincia"); ap.add_argument("-o", "--salida"); ap.add_argument("--anio", type=int, default=2025)
     ap.add_argument("--trabajo", default="trabajo_cobertura"); ap.add_argument("--ign", action="store_true", help="usar provincias.gpkg (IGN)"); ap.add_argument("--blender"); ap.add_argument("--forge3d", action="store_true"); ap.add_argument("--muestras", type=int, default=40); ap.add_argument("--ancho-render", type=int, default=3600)
     ap.add_argument("--pueblos", type=int, default=0); ap.add_argument("--picos", type=int, default=0); ap.add_argument("--montanas", type=int, default=0)
     ap.add_argument("--rios", action="store_true"); ap.add_argument("--construida", action="store_true"); ap.add_argument("--datos", default="datos_capas")
