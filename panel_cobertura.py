@@ -31,6 +31,24 @@ def nombre_gpu():
     except Exception: return None
 
 
+COMO_PONER_GPU = "Entorno de ejecución → Cambiar tipo de entorno → Acelerador de hardware: GPU T4 → Guardar"
+MSG_SIN_GPU = ("Esta sesión de Colab no tiene GPU y este mapa usa Blender, que por CPU tarda muchísimo más. "
+               f"Cambia a GPU: {COMO_PONER_GPU}, y vuelve a ejecutar desde la celda 1. "
+               "Si de verdad quieres seguir por CPU, marca «Permitir CPU» en el panel (o PERMITIR_CPU en la celda 3) y vuelve a generar.")
+
+
+class SinGPU(RuntimeError):
+    """El mapa necesita Blender, no hay GPU y no se permitió seguir por CPU."""
+
+
+def revisar_gpu(usa_blender, permitir_cpu=False):
+    """Devuelve el nombre de la GPU (o None). Si el mapa usa Blender, no hay GPU y permitir_cpu es False, se detiene con SinGPU
+    antes de instalar Blender, con un mensaje que explica cómo pasar a GPU T4."""
+    g = nombre_gpu()
+    if usa_blender and not g and not permitir_cpu: raise SinGPU(MSG_SIN_GPU)
+    return g
+
+
 def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, titulo=None, subtitulo=None, autor=None, progreso=None, blender=None, gpu=False,
                 carpeta="salidas_cobertura", trabajo="trabajo_cobertura", carpeta_datos="datos_capas",
                 pueblos=0, picos=0, montanas=0, rios=False, construida=False, relieve_bl=False, orientacion="auto"):
@@ -82,9 +100,11 @@ def mostrar(carpeta="salidas_cobertura"):
     capas_caja = W.VBox([capas_lbl, W.HBox([cb_pueblos, n_pue, cb_picos, n_pic]), W.HBox([cb_mont, cb_rios, cb_cons])])
     cb_bl = W.Checkbox(value=False, description="Relieve del póster renderizado con Blender (más realista, más lento)", indent=False, layout=W.Layout(width="520px"))
     cb_gpu = W.Checkbox(value=bool(estado["gpu"]), description="Usar GPU si hay (Blender)", indent=False, disabled=not estado["gpu"])
+    cb_cpu = W.Checkbox(value=False, description="Permitir CPU (mucho más lento)", indent=False)
     cb_desc = W.Checkbox(value=True, description="Descargar al terminar", indent=False)
     html_gpu = W.HTML(f"<span style='font:12px sans-serif;color:#2a7'>GPU detectada: {estado['gpu']}</span>" if estado["gpu"] else
-                      "<span style='font:12px sans-serif;color:#a60'>Sin GPU en esta sesión (Entorno de ejecución → Cambiar tipo de entorno → GPU T4): el 3D irá por CPU, más lento.</span>")
+                      "<span style='font:12px sans-serif;color:#b00'><b>Sin GPU en esta sesión.</b> El 3D y el relieve de Blender se detendrán antes de empezar. "
+                      f"Para usar la GPU: {COMO_PONER_GPU}, y vuelve a ejecutar desde la celda 1. Para seguir por CPU a propósito, marca «Permitir CPU».</span>")
     b_gen = W.Button(description="Generar mapa", button_style="primary", icon="map", layout=W.Layout(width="200px"))
     barra = W.FloatProgress(value=0, min=0, max=1, description="Progreso", bar_style="info", layout=W.Layout(width="520px"), style=est)
     etq = W.HTML("<span style='font:12px sans-serif;color:#555'>En espera</span>")
@@ -103,6 +123,7 @@ def mostrar(carpeta="salidas_cobertura"):
         dd_ori.layout.display = cb_bl.layout.display = "" if t == "poster" else "none"
         capas_caja.layout.display = "none" if t == "3d" else ""
         cb_gpu.layout.display = html_gpu.layout.display = "" if t in ("poster", "3d") else "none"
+        cb_cpu.layout.display = "" if t in ("poster", "3d") and not estado["gpu"] else "none"
         t_sub.placeholder = {"pastel": "vacío = «Uso y Cobertura» + año", "poster": "vacío = «Uso y Cobertura»", "3d": "vacío = «Uso y Cobertura» + año"}[t]
     tb_tipo.observe(cambia_tipo, names="value"); cambia_tipo(None)
 
@@ -120,8 +141,12 @@ def mostrar(carpeta="salidas_cobertura"):
         b_gen.disabled = True; barra.bar_style = "info"; prog(0.0, "Iniciando…")
         with out:
             clear_output(); prov, tipo, t0 = dd_prov.value, tb_tipo.value, time.time()
+            necesita_bl = tipo == "3d" or (tipo == "poster" and cb_bl.value)
+            if necesita_bl and not estado["gpu"] and not cb_cpu.value:        # se detiene antes de instalar Blender
+                barra.bar_style = "warning"; barra.value = 0
+                etq.value = "<span style='font:12px sans-serif;color:#b00'><b>Detenido: no hay GPU.</b> Cambia a GPU T4 o marca «Permitir CPU».</span>"
+                print(MSG_SIN_GPU); b_gen.disabled = False; return
             try:
-                necesita_bl = tipo == "3d" or (tipo == "poster" and cb_bl.value)
                 if necesita_bl and estado.get("blender") is None:
                     import mapa_blender as mb
                     print("Instalando Blender (una sola vez por sesión, ≈1 min)…"); estado["blender"] = mb.instalar_blender()
@@ -148,6 +173,6 @@ def mostrar(carpeta="salidas_cobertura"):
             if hist.value: descargar([os.path.join(carpeta, hist.value)])
     b_redesc.on_click(redescargar); refrescar_hist()
     panel = W.VBox([W.HTML("<h3>Mapas de uso y cobertura</h3><div style='font:12px sans-serif;color:#555'>Elige la provincia de la lista, el tipo de mapa y las capas que quieras, y pulsa <b>Generar mapa</b>. Puedes repetir con otra provincia las veces que quieras.</div>"),
-                    dd_prov, tb_tipo, W.HBox([dd_anio]), dd_dem, dd_cal, dd_ori, t_tit, t_sub, t_aut, capas_caja, cb_bl, W.HBox([cb_gpu, cb_desc]), html_gpu,
+                    dd_prov, tb_tipo, W.HBox([dd_anio]), dd_dem, dd_cal, dd_ori, t_tit, t_sub, t_aut, capas_caja, cb_bl, W.HBox([cb_gpu, cb_cpu, cb_desc]), html_gpu,
                     b_gen, barra, etq, out, W.HBox([hist, b_redesc])])
     display(panel); return dict(provincia=dd_prov, tipo=tb_tipo, generar=generar, panel=panel)

@@ -53,6 +53,7 @@ Cada provincia tarda varios minutos la primera vez (descarga de cobertura y reli
 - 27-nov-2026: se quitó la bandera; subtítulo por defecto «Uso y Cobertura»; créditos «Fuente: Esri Land Cover … y Copernicus GLO-30 | Límite: … | Blender+Claude».
 - 28-nov-2026: estilo póster (`mapa_poster.py`).
 - Panel de Colab con lista de provincias y capas opcionales (pueblos, picos, montañas, ríos, huella construida); el cuaderno actualiza el código si ya estaba clonado.
+- 13-dic-2026: el cuaderno se abre con GPU T4; sin GPU, el 3D y el póster con relieve de Blender se detienen antes de instalar Blender y explican cómo cambiar a T4 (para seguir por CPU: «Permitir CPU» en el panel o `PERMITIR_CPU` en la celda 3).
 - Antes: selector de DEM (`dem=`), niveles de calidad, relieve en Blender y forge3d (experimental).
 
 Los relieves hipsométricos, alpino y de ríos viven en otro repositorio: [Relieve-de-provincias-de-RD-](https://github.com/Eliu0731/Relieve-de-provincias-de-RD-).
