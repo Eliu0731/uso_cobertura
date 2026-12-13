@@ -9,7 +9,7 @@ Dos diseños, los dos con relieve sombreado en Python o renderizado en Blender (
 - **Póster** (`mapa_poster.py`): fondo crema, título a la izquierda, leyenda «porcentaje del territorio», barra de escala y créditos; horizontal o vertical según la forma de la provincia.
 
 ## Uso
-**Colab:** abre `mapa_cobertura_colab.ipynb` (botón de arriba), ejecuta las celdas en orden (clona el repositorio solo y trae siempre la última versión del código). La celda **Panel** (`panel_cobertura.mostrar()`) muestra una lista desplegable con las 32 provincias, el tipo de mapa (con pastel, póster o 3D con Blender), año, relieve, calidad y las casillas de capas; la celda siguiente es la alternativa por código (`PROVINCIA = …`).
+**Colab:** abre `mapa_cobertura_colab.ipynb` (botón de arriba) y ejecuta las celdas **1, 2 y 3** en orden (clona el repositorio solo y trae siempre la última versión del código). En la celda 3 eliges la **provincia** en una lista desplegable y el **tipo** de mapa (mapa con pastel, póster, póster con relieve de Blender o mapa 3D con Blender), además de calidad, año, relieve y capas, y se genera **solo ese mapa**. Para otro, cambia la lista y vuelve a ejecutar solo la celda 3. Debajo hay un panel con botones (opcional; no genera nada hasta pulsar «Generar mapa») y una sección «Avanzado» (todas las provincias, forge3d) que solo corre si marcas `ACTIVAR`, así que «Ejecutar todo» ya no lanza varios mapas a la vez.
 
 **Capas opcionales (pueblos, picos, montañas, ríos, huella construida)**, en el mapa con pastel y en el póster:
 ```python

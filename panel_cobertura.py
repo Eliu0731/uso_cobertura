@@ -45,9 +45,10 @@ def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, 
                    pueblos=pueblos, picos=picos, montanas=montanas, rios=rios, construida=construida, carpeta_datos=carpeta_datos)
     elif tipo == "poster":
         sal = os.path.join(carpeta, f"poster_{slug}_cobertura.jpg")
+        ancho_bl, muestras_bl = {"borrador (3000 px)": (2400, 16), "buena (4500 px)": (3000, 32)}.get(calidad, (3600, 40))   # calidad del render de Blender
         mp.generar_poster(provincia, salida=sal, trabajo=trabajo, anio=anio, dem=dem, limites=LIMITES, titulo=titulo or None, subtitulo=subtitulo or "Uso y Cobertura",
                           orientacion=orientacion, lado_largo=CALIDAD_POSTER.get(calidad, 6000), elaboracion=autor or None, mostrar=False,
-                          blender=blender if relieve_bl else None, gpu=gpu,
+                          blender=blender if relieve_bl else None, gpu=gpu, ancho_render=ancho_bl, muestras=muestras_bl,
                           pueblos=pueblos, picos=picos, montanas=montanas, rios=rios, construida=construida, carpeta_datos=carpeta_datos)
     else:
         import mapa_blender as mb
