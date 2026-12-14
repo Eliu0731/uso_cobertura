@@ -9,7 +9,7 @@ Dos diseños, los dos con relieve sombreado en Python o renderizado en Blender (
 - **Póster** (`mapa_poster.py`): fondo crema, título a la izquierda, leyenda «porcentaje del territorio», barra de escala y créditos; horizontal o vertical según la forma de la provincia.
 
 ## Uso
-**Colab:** abre `mapa_cobertura_colab.ipynb` (botón de arriba) y ejecuta las celdas **1, 2 y 3** en orden (clona el repositorio solo y trae siempre la última versión del código). En la celda 3 eliges la **provincia** en una lista desplegable y el **tipo** de mapa (mapa con pastel, póster, póster con relieve de Blender o mapa 3D con Blender), además de calidad, año, relieve y capas, y se genera **solo ese mapa**. Para otro, cambia la lista y vuelve a ejecutar solo la celda 3. Debajo hay un panel con botones (opcional; no genera nada hasta pulsar «Generar mapa») y una sección «Avanzado» (forge3d, experimental) que solo corre si marcas `ACTIVAR`, así que «Ejecutar todo» ya no lanza varios mapas a la vez.
+**Colab:** abre `mapa_cobertura_colab.ipynb` (botón de arriba) y ejecuta las celdas **1, 2 y 3** en orden (clona el repositorio solo y trae siempre la última versión del código). En la celda 3 eliges la **provincia** en una lista desplegable y el **tipo** de mapa (mapa con pastel, póster, póster con relieve de Blender o mapa 3D con Blender), además de calidad, año, relieve y capas, y se genera **solo ese mapa**. Para otro, cambia la lista y vuelve a ejecutar solo la celda 3. El 3D y el póster con relieve de Blender usan la GPU automáticamente (ábrelo con el botón de arriba para que la sesión tenga GPU T4). Debajo hay un panel con botones (opcional; no genera nada hasta pulsar «Generar mapa») y una sección «Avanzado» (forge3d, experimental) que solo corre si marcas `ACTIVAR`, así que «Ejecutar todo» ya no lanza varios mapas a la vez.
 
 **Capas opcionales (pueblos, picos, montañas, ríos, huella construida)**, en el mapa con pastel y en el póster:
 ```python
@@ -54,6 +54,7 @@ Cada provincia tarda varios minutos la primera vez (descarga de cobertura y reli
 - 28-nov-2026: estilo póster (`mapa_poster.py`).
 - Panel de Colab con lista de provincias y capas opcionales (pueblos, picos, montañas, ríos, huella construida); el cuaderno actualiza el código si ya estaba clonado.
 - 13-dic-2026: el cuaderno se abre con GPU T4; sin GPU, el 3D y el póster con relieve de Blender se detienen antes de instalar Blender y explican cómo cambiar a T4 (para seguir por CPU: «Permitir CPU» en el panel o `PERMITIR_CPU` en la celda 3).
+- 14-dic-2026: Blender usa **siempre la GPU** cuando la sesión la tiene; se quitó la casilla «Usar GPU» del panel, que ahora solo indica si detectó la GPU. El render imprime «Render de Blender con: GPU OPTIX/CUDA (…)» o avisa si fue por CPU (prioriza OptiX y luego CUDA).
 - Antes: selector de DEM (`dem=`), niveles de calidad, relieve en Blender y forge3d (experimental).
 
 Los relieves hipsométricos, alpino y de ríos viven en otro repositorio: [Relieve-de-provincias-de-RD-](https://github.com/Eliu0731/Relieve-de-provincias-de-RD-).

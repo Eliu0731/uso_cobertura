@@ -49,10 +49,12 @@ def revisar_gpu(usa_blender, permitir_cpu=False):
     return g
 
 
-def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, titulo=None, subtitulo=None, autor=None, progreso=None, blender=None, gpu=False,
+def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, titulo=None, subtitulo=None, autor=None, progreso=None, blender=None, gpu=None,
                 carpeta="salidas_cobertura", trabajo="trabajo_cobertura", carpeta_datos="datos_capas",
                 pueblos=0, picos=0, montanas=0, rios=False, construida=False, relieve_bl=False, orientacion="auto"):
-    """Genera UN mapa y devuelve la ruta del archivo. tipo: "pastel", "poster" o "3d". Las capas (pueblos…construida) valen para "pastel" y "poster"."""
+    """Genera UN mapa y devuelve la ruta del archivo. tipo: "pastel", "poster" o "3d". Las capas (pueblos…construida) valen para "pastel" y "poster".
+    gpu=None (por defecto): Blender usa la GPU siempre que la sesión tenga una."""
+    if gpu is None: gpu = bool(nombre_gpu())
     import mapa_cobertura as mc, mapa_poster as mp
     P = progreso or (lambda f, t="": None)
     os.makedirs(carpeta, exist_ok=True); slug = mc._slug(provincia)
@@ -99,10 +101,10 @@ def mostrar(carpeta="salidas_cobertura"):
     capas_lbl = W.HTML("<span style='font:12px sans-serif;color:#555'>Capas opcionales (GeoNames / OpenStreetMap / Overture Maps; se descargan una vez por provincia):</span>")
     capas_caja = W.VBox([capas_lbl, W.HBox([cb_pueblos, n_pue, cb_picos, n_pic]), W.HBox([cb_mont, cb_rios, cb_cons])])
     cb_bl = W.Checkbox(value=False, description="Relieve del póster renderizado con Blender (más realista, más lento)", indent=False, layout=W.Layout(width="520px"))
-    cb_gpu = W.Checkbox(value=bool(estado["gpu"]), description="Usar GPU si hay (Blender)", indent=False, disabled=not estado["gpu"])
     cb_cpu = W.Checkbox(value=False, description="Permitir CPU (mucho más lento)", indent=False)
     cb_desc = W.Checkbox(value=True, description="Descargar al terminar", indent=False)
-    html_gpu = W.HTML(f"<span style='font:12px sans-serif;color:#2a7'>GPU detectada: {estado['gpu']}</span>" if estado["gpu"] else
+    # sin casilla: Blender usa siempre la GPU cuando la sesión la tiene; esto solo informa
+    html_gpu = W.HTML(f"<span style='font:12px sans-serif;color:#2a7'><b>GPU detectada: {estado['gpu']}</b>. Blender la usará.</span>" if estado["gpu"] else
                       "<span style='font:12px sans-serif;color:#b00'><b>Sin GPU en esta sesión.</b> El 3D y el relieve de Blender se detendrán antes de empezar. "
                       f"Para usar la GPU: {COMO_PONER_GPU}, y vuelve a ejecutar desde la celda 1. Para seguir por CPU a propósito, marca «Permitir CPU».</span>")
     b_gen = W.Button(description="Generar mapa", button_style="primary", icon="map", layout=W.Layout(width="200px"))
@@ -117,15 +119,16 @@ def mostrar(carpeta="salidas_cobertura"):
 
     def cambia_tipo(_):
         t = tb_tipo.value
+        usa_bl = t == "3d" or (t == "poster" and cb_bl.value)
         dd_cal.layout.display = "none" if t == "pastel" else ""
         if t == "poster": dd_cal.options = list(CALIDAD_POSTER); dd_cal.value = "impresión 30 cm (6000 px)"
         elif t == "3d": dd_cal.options = list(CALIDAD_3D); dd_cal.value = "borrador (1800 px, 16 muestras)"
         dd_ori.layout.display = cb_bl.layout.display = "" if t == "poster" else "none"
         capas_caja.layout.display = "none" if t == "3d" else ""
-        cb_gpu.layout.display = html_gpu.layout.display = "" if t in ("poster", "3d") else "none"
-        cb_cpu.layout.display = "" if t in ("poster", "3d") and not estado["gpu"] else "none"
+        html_gpu.layout.display = "" if usa_bl else "none"
+        cb_cpu.layout.display = "" if usa_bl and not estado["gpu"] else "none"
         t_sub.placeholder = {"pastel": "vacío = «Uso y Cobertura» + año", "poster": "vacío = «Uso y Cobertura»", "3d": "vacío = «Uso y Cobertura» + año"}[t]
-    tb_tipo.observe(cambia_tipo, names="value"); cambia_tipo(None)
+    tb_tipo.observe(cambia_tipo, names="value"); cb_bl.observe(cambia_tipo, names="value"); cambia_tipo(None)
 
     def descargar(arch):
         try:
@@ -152,7 +155,7 @@ def mostrar(carpeta="salidas_cobertura"):
                     print("Instalando Blender (una sola vez por sesión, ≈1 min)…"); estado["blender"] = mb.instalar_blender()
                 print(f"Generando {dict(pastel='mapa con pastel', poster='póster').get(tipo, '3D')} de {dd_prov.label} ({dd_anio.value})…")
                 sal = generar_una(prov, tipo, dd_anio.value, dd_dem.value, dd_cal.value, t_tit.value.strip() or None, t_sub.value.strip() or None, t_aut.value.strip() or None,
-                                  progreso=prog, blender=estado["blender"], gpu=bool(cb_gpu.value and estado["gpu"]), carpeta=carpeta,
+                                  progreso=prog, blender=estado["blender"], gpu=bool(estado["gpu"]), carpeta=carpeta,
                                   pueblos=(n_pue.value if cb_pueblos.value else 0), picos=(n_pic.value if cb_picos.value else 0), montanas=(3 if cb_mont.value else 0),
                                   rios=cb_rios.value, construida=cb_cons.value, relieve_bl=cb_bl.value, orientacion=dd_ori.value)
                 from PIL import Image
@@ -173,6 +176,6 @@ def mostrar(carpeta="salidas_cobertura"):
             if hist.value: descargar([os.path.join(carpeta, hist.value)])
     b_redesc.on_click(redescargar); refrescar_hist()
     panel = W.VBox([W.HTML("<h3>Mapas de uso y cobertura</h3><div style='font:12px sans-serif;color:#555'>Elige la provincia de la lista, el tipo de mapa y las capas que quieras, y pulsa <b>Generar mapa</b>. Puedes repetir con otra provincia las veces que quieras.</div>"),
-                    dd_prov, tb_tipo, W.HBox([dd_anio]), dd_dem, dd_cal, dd_ori, t_tit, t_sub, t_aut, capas_caja, cb_bl, W.HBox([cb_gpu, cb_cpu, cb_desc]), html_gpu,
+                    dd_prov, tb_tipo, W.HBox([dd_anio]), dd_dem, dd_cal, dd_ori, t_tit, t_sub, t_aut, capas_caja, cb_bl, html_gpu, W.HBox([cb_cpu, cb_desc]),
                     b_gen, barra, etq, out, W.HBox([hist, b_redesc])])
     display(panel); return dict(provincia=dd_prov, tipo=tb_tipo, generar=generar, panel=panel)
