@@ -54,9 +54,10 @@ def informar_dispositivo(salida_blender, pedida_gpu=False):
 
 def generar_blender(provincia, salida=None, trabajo="trabajo_blender", anio=2025, dem=None, autor=None,
                     quitar_clases=(), ocultar_vacias=True, ancho=3600, muestras=40, azimut=60, elevacion=34, exageracion=None,
-                    sol=2.0, ambiente=0.5, gpu=False, blender=None, mostrar=True, pastel=True, render_existente=None, capa=None, limites=None, fuente_limites=None):
+                    sol=2.0, ambiente=0.5, gpu=False, blender=None, mostrar=True, pastel=True, render_existente=None, capa=None, limites=None, fuente_limites=None, fondo=None):
     """ancho: px del render (3600 = alta calidad; 1800 = borrador rápido). azimut: de dónde viene el sol (60 = ENE, sombra a la izquierda;
-    315 = NO, sombra a la derecha-abajo). exageracion: None = automática según el relieve. gpu=True usa OptiX/CUDA si hay GPU."""
+    315 = NO, sombra a la derecha-abajo). exageracion: None = automática según el relieve. gpu=True usa OptiX/CUDA si hay GPU.
+    fondo: color del lienzo (None = blanco; ver mapa_cobertura.FONDOS o "#rrggbb"); con fondo oscuro el texto pasa a claro."""
     mc.FUENTE_LIMITES = limites        # p. ej. dict(archivo="provincias.gpkg", campo="TOPONIMIA") para usar el IGN
     D = mc.cargar_datos(provincia, trabajo, anio, dem, quitar_clases, sin_lc=bool(capa))
     slug, lc, z, K, pal = D["slug"], D["lc"], D["z"], D["K"], D["pal"]
@@ -108,7 +109,7 @@ def generar_blender(provincia, salida=None, trabajo="trabajo_blender", anio=2025
     print("render listo")
     # ---- composición final ----
     fuente_lim = fuente_limites or ("IGN (División Político-Administrativa 2023)" if limites else "OpenStreetMap")
-    img = _componer(out_png, provincia, anio, autor, pal, pct if pastel else None, nombres, T, fuente_lim, dem)
+    img = _componer(out_png, provincia, anio, autor, pal, pct if pastel else None, nombres, T, fuente_lim, dem, fondo)
     img.save(salida, quality=93); print("listo:", salida, img.size)
     if mostrar:
         try:
@@ -142,8 +143,8 @@ def _rasterizar_capa(capa, D):
     return lc, pal, nombres, {c: 1.0 for c in pal}, capa.get("textos", {})
 
 
-def _componer(src, provincia, anio, autor, pal, pct=None, nombres=None, T=None, fuente_lim="IGN", dem=None):
-    nombres = nombres or mc.NOMBRES; T = T or {}
+def _componer(src, provincia, anio, autor, pal, pct=None, nombres=None, T=None, fuente_lim="IGN", dem=None, fondo=None):
+    nombres = nombres or mc.NOMBRES; T = T or {}; Tm = mc.tema(fondo, "blanco"); TIN = Tm["tinta"]
     r = Image.open(src).convert("RGBA")
     a_ = np.asarray(r).copy(); al = a_[..., 3].astype(np.float32) / 255
     hh, ww = al.shape; m = int(0.05 * max(hh, ww))
@@ -152,22 +153,22 @@ def _componer(src, provincia, anio, autor, pal, pct=None, nombres=None, T=None, 
     a_[..., 3] = (al * 255).astype(np.uint8); r = Image.fromarray(a_, "RGBA")
     RW, RH = r.size; S = RW / 3600.0
     n = len(pal); sup, inf = int(900 * S), int((820 + 90 * n + (150 if pct else 0)) * S); CW, CH = RW, RH + sup + inf
-    img = Image.new("RGBA", (CW, CH), (255, 255, 255, 255)); img.alpha_composite(r, (0, sup)); img = img.convert("RGB")
+    img = Image.new("RGBA", (CW, CH), Tm["fondo"] + (255,)); img.alpha_composite(r, (0, sup)); img = img.convert("RGB")
     dr = ImageDraw.Draw(img); F = lambda n, s: mc._fuente(n, int(s * S))
-    centro = lambda t, y, fo, fill=(10, 10, 10): dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
+    centro = lambda t, y, fo, fill=TIN: dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
     centro(provincia, 140, F("Bold", 300)); centro(T.get("sub1", "Uso y Cobertura"), 500, F("Regular", 95)); centro(T.get("sub2", str(anio)), 625, F("Regular", 95))
     if pct:
-        mc._pastel(img, int(CW - 900 * S), int(CH - 770 * S), int(380 * S), pct, pal, S, F, titulo=T.get("pastel", "% de cobertura")); dr = ImageDraw.Draw(img)
+        mc._pastel(img, int(CW - 900 * S), int(CH - 770 * S), int(380 * S), pct, pal, S, F, titulo=T.get("pastel", "% de cobertura"), T=Tm); dr = ImageDraw.Draw(img)
     lx = int(300 * S); ly = int(CH - (560 + 90 * n) * S)
-    dr.text((lx, ly), "Leyenda", font=F("Regular", 115), fill=(20, 20, 20)); dr.text((lx, ly + 175 * S), T.get("clases", "Clases"), font=F("Regular", 74), fill=(20, 20, 20))
+    dr.text((lx, ly), "Leyenda", font=F("Regular", 115), fill=TIN); dr.text((lx, ly + 175 * S), T.get("clases", "Clases"), font=F("Regular", 74), fill=TIN)
     for k, c in enumerate(pal):
         y = ly + (285 + k * 90) * S
         dr.rectangle([lx, y, lx + 135 * S, y + 64 * S], fill=pal[c], outline=(225, 225, 225) if sum(pal[c]) > 650 else None)
-        dr.text((lx + 185 * S, y - 6 * S), nombres[c], font=F("Regular", 72), fill=(20, 20, 20))
-    pie = T.get("pie") or (f"Fuente: Esri Land Cover {anio} (Sentinel-2, 10 m) y {mc.nombre_dem(dem)} | Límite: {fuente_lim}" + (f" | {autor}" if autor else "") + " | Blender+Claude")
+        dr.text((lx + 185 * S, y - 6 * S), nombres[c], font=F("Regular", 72), fill=TIN)
+    pie = T.get("pie") or (f"Fuente: Esri Land Cover {anio} (Sentinel-2, 10 m) y {mc.nombre_dem(dem)} | Límite: {fuente_lim}" + (f" | {autor}" if autor else ""))
     tam = 56
     while tam > 30 and dr.textlength(pie, font=F("Regular", tam)) > 0.94 * CW: tam -= 1          # que el pie quepa siempre en el ancho
-    centro(pie, (CH / S) - 150, F("Regular", tam), fill=(30, 30, 30))
+    centro(pie, (CH / S) - 150, F("Regular", tam))
     return img
 
 
@@ -176,6 +177,6 @@ if __name__ == "__main__":
     ap.add_argument("--ancho", type=int, default=3600); ap.add_argument("--muestras", type=int, default=40)
     ap.add_argument("--quitar", type=int, nargs="*", default=[]); ap.add_argument("--gpu", action="store_true")
     ap.add_argument("--blender"); ap.add_argument("--autor", default=None); ap.add_argument("--trabajo", default="trabajo_blender")
-    ap.add_argument("--azimut", type=float, default=60); a = ap.parse_args()
+    ap.add_argument("--azimut", type=float, default=60); ap.add_argument("--fondo", default=None); a = ap.parse_args()
     generar_blender(a.provincia, a.salida, a.trabajo, autor=a.autor, quitar_clases=tuple(a.quitar), ancho=a.ancho, muestras=a.muestras,
-                    gpu=a.gpu, blender=a.blender, azimut=a.azimut, mostrar=False)
+                    gpu=a.gpu, blender=a.blender, azimut=a.azimut, mostrar=False, fondo=a.fondo)

@@ -27,7 +27,36 @@ NOMBRES_DEM = {"cop30": "Copernicus GLO-30 (DEM 30 m)", "gem15": "GEM-15 © Goog
 
 def nombre_dem(dem):
     return NOMBRES_DEM.get(str(dem or "cop30").strip(), "DEM propio")
-PAL = {1: (26, 91, 171), 2: (53, 130, 33), 4: (135, 209, 158), 5: (255, 219, 92), 7: (237, 2, 42),
+
+
+# Firma por defecto en «Elaboración» (el panel la trae escrita; se puede cambiar o dejar vacía)
+AUTOR = "@elisaurysuarez-Inspirado en Milos Popovic"
+# Colores de fondo a elegir (fondo=None = el de cada tipo: blanco en el mapa con pastel y el 3D, crema en el póster).
+# También vale un color propio: "#rrggbb" o (r, g, b).
+FONDOS = {"blanco": (255, 255, 255), "crema": (245, 240, 228), "gris claro": (231, 231, 228), "arena": (236, 226, 205),
+          "gris oscuro": (44, 46, 50), "azul noche": (20, 29, 44), "negro": (12, 12, 14)}
+
+
+def tema(fondo=None, defecto="blanco"):
+    """Colores del lienzo según el fondo: fondo, tinta (texto principal), suave (texto secundario), linea/acento (guías del pastel) y oscuro.
+    Con fondo oscuro el texto, la leyenda, la escala y los créditos pasan a claros para que se lean."""
+    f = fondo if fondo not in (None, "", "auto") else defecto
+    if isinstance(f, str):
+        s = f.strip().lower()
+        if s in FONDOS: rgb = FONDOS[s]
+        elif s.startswith("#") and len(s) == 7: rgb = tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
+        else:
+            try:
+                from matplotlib.colors import to_rgb                          # nombres de color en inglés ("ivory"…) o "#rgb"
+                rgb = tuple(int(round(255 * v)) for v in to_rgb(s))
+            except Exception: raise ValueError(f"Fondo «{f}» no reconocido. Usa uno de {list(FONDOS)}, '#rrggbb' o (r, g, b).")
+    else: rgb = tuple(int(v) for v in f)[:3]
+    if 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] < 128:
+        return dict(fondo=rgb, oscuro=True, tinta=(240, 238, 232), suave=(176, 172, 164), linea=(170, 178, 200), acento=(200, 208, 230))
+    return dict(fondo=rgb, oscuro=False, tinta=(20, 20, 20), suave=(120, 113, 103), linea=(70, 80, 110), acento=(55, 65, 95))
+
+
+PAL ={1: (26, 91, 171), 2: (53, 130, 33), 4: (135, 209, 158), 5: (255, 219, 92), 7: (237, 2, 42),
        8: (237, 233, 228), 9: (242, 250, 255), 11: (235, 207, 165)}
 NOMBRES = {1: "Agua", 2: "Árboles", 4: "Vegetación inundada", 5: "Cultivos", 7: "Área construida",
            8: "Suelo desnudo", 9: "Nieve/Hielo", 11: "Pastizal / matorral"}
@@ -242,8 +271,10 @@ def cargar_datos(provincia, trabajo="trabajo_cobertura", anio=2025, dem=None, qu
     return dict(slug=slug, lc=lc, z=z, X0=X0, Y1=Y1, W=W, H=H, RES=RES, K=K, polys=polys, tr=tr, pal={c: v for c, v in PAL.items() if c not in quitar_clases})
 
 
-def _pastel(img, cx, cy, R, pct, pal, S, F, titulo="% de cobertura"):
-    """Gráfico de pastel: porcentajes dentro de las porciones grandes y fuera (con línea guía) en las pequeñas. pct = [(clase, %)] de mayor a menor."""
+def _pastel(img, cx, cy, R, pct, pal, S, F, titulo="% de cobertura", T=None):
+    """Gráfico de pastel: porcentajes dentro de las porciones grandes y fuera (con línea guía) en las pequeñas. pct = [(clase, %)] de mayor a menor.
+    T = tema(fondo) para los colores del título y las etiquetas de fuera."""
+    T = T or tema()
     import math as _m
     tot = sum(p for _, p in pct); SSs = 3; pad = int(R * 0.15); L = 2 * R + 2 * pad
     patch = Image.new("RGBA", (L * SSs, L * SSs), (0, 0, 0, 0)); d = ImageDraw.Draw(patch)
@@ -252,7 +283,7 @@ def _pastel(img, cx, cy, R, pct, pal, S, F, titulo="% de cobertura"):
         a1 = a0 + 360.0 * p / tot; d.pieslice(box, a0, a1, fill=tuple(pal[c]) + (255,), outline=(255, 255, 255, 255), width=max(2, int(2 * S * SSs)))
         ang.append((a0 + a1) / 2 + 90.0); a0 = a1                      # ángulo medio desde las 12 h, en sentido horario
     patch = patch.resize((L, L), Image.LANCZOS); img.paste(patch, (int(cx - R - pad), int(cy - R - pad)), patch)
-    dr = ImageDraw.Draw(img); fb = F("Bold", 92); dr.text((cx - dr.textlength(titulo, font=fb) / 2, cy - R - 150 * S), titulo, font=fb, fill=(15, 15, 15))
+    dr = ImageDraw.Draw(img); fb = F("Bold", 92); dr.text((cx - dr.textlength(titulo, font=fb) / 2, cy - R - 150 * S), titulo, font=fb, fill=T["tinta"])
     fmt = lambda p: f"{p:.0f}%" if p >= 10 else (f"{p:.1f}%" if p >= 1 else (f"{p:.2f}%" if p >= 0.01 else "<0.01%"))
     fi = F("Regular", 58); pos = lambda r, th: (cx + r * _m.sin(_m.radians(th)), cy - r * _m.cos(_m.radians(th)))
     fuera = []
@@ -265,17 +296,20 @@ def _pastel(img, cx, cy, R, pct, pal, S, F, titulo="% de cobertura"):
         g = sorted([f for f in fuera if (_m.sin(_m.radians(f[2])) >= 0) == (lado > 0)], key=lambda f: pos(R, f[2])[1]); prev = -1e9
         for c, p, th in g:
             ex, ey = pos(R, th); ly = max(ey, prev + 74 * S); prev = ly; lx = cx + lado * (R + 150 * S); t = fmt(p)
-            dr.line([(ex, ey), (lx - lado * 20 * S, ly)], fill=(70, 80, 110), width=max(2, int(3 * S)))
-            dr.text((lx if lado > 0 else lx - dr.textlength(t, font=fi), ly - 30 * S), t, font=fi, fill=(55, 65, 95))
+            dr.line([(ex, ey), (lx - lado * 20 * S, ly)], fill=T["linea"], width=max(2, int(3 * S)))
+            dr.text((lx if lado > 0 else lx - dr.textlength(t, font=fi), ly - 30 * S), t, font=fi, fill=T["acento"])
 
 
 def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2025, dem=None, autor=None,
             tinte_relieve=1.9, exageracion=2.2, mostrar=True, quitar_clases=(), limites=None, titulo=None, subtitulo=None, fuente_limites=None, pastel=True,
-            pueblos=0, picos=0, montanas=0, rios=False, construida=False, carpeta_datos="datos_capas"):
+            pueblos=0, picos=0, montanas=0, rios=False, construida=False, carpeta_datos="datos_capas", fondo=None):
     """provincia: nombre en Nominatim (p. ej. 'La Vega'). quitar_clases: códigos a ocultar (4 = vegetación inundada, 9 = nieve/hielo, 8 = suelo desnudo...);
     sus píxeles pasan a la clase vecina y desaparecen de la leyenda. dem: ver cargar_datos ("cop30"/"gem15"/"terrarium"/propio).
-    pueblos/picos/montanas = n rótulos de cada tipo (GeoNames); rios / construida = True dibuja ríos (OpenStreetMap) / huella de edificios (Overture Maps); carpeta_datos = caché de esas capas."""
+    pueblos/picos/montanas = n rótulos de cada tipo (GeoNames); rios / construida = True dibuja ríos (OpenStreetMap) / huella de edificios (Overture Maps); carpeta_datos = caché de esas capas.
+    fondo: color del lienzo (None = blanco; ver FONDOS: "crema", "gris claro", "negro"…, o "#rrggbb"); con fondo oscuro el texto pasa a claro.
+    autor: texto opcional que se añade a los créditos."""
     global FUENTE_LIMITES
+    Tm = tema(fondo, "blanco"); FON, TIN = Tm["fondo"], Tm["tinta"]
     FUENTE_LIMITES = limites          # p. ej. dict(archivo="provincias.gpkg", campo="TOPONIMIA") para usar el IGN en vez de OSM
     fuente_lim = fuente_limites or ("IGN (División Político-Administrativa 2023)" if limites else "OpenStreetMap")
     slug = _slug(provincia)
@@ -320,33 +354,35 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2025, dem=
     ox = (CW - w2) // 2 + int(80 * S); oy = sup
     big = np.zeros((CH_, CW), np.float32); big[oy:oy + h2, ox:ox + w2] = mask
     sombra = ndi.shift(ndi.gaussian_filter(big, 45 * S), (55 * S, -45 * S), order=1)
-    can = np.full((CH_, CW, 3), 255, np.float32) * (1 - 0.42 * sombra[..., None]); del sombra
+    can = np.empty((CH_, CW, 3), np.float32); can[:] = FON; can *= (1 - (0.55 if Tm["oscuro"] else 0.42) * sombra[..., None]); del sombra
     tile = np.zeros((CH_, CW, 3), np.float32); tile[oy:oy + h2, ox:ox + w2] = out
     can = can * (1 - big[..., None]) + tile * big[..., None]; del tile, big
     img = Image.fromarray(np.clip(can, 0, 255).astype(np.uint8)); del can
     img = cc.dibujar(img, D, ox, oy, cs, S, lambda neg, s: _fuente("Bold" if neg else "Regular", int(s)), carpeta_datos, pueblos, picos, montanas, rios, construida,
                      caja=(ox, oy, ox + w2, oy + h2))                       # capas opcionales sobre el mapa
     dr = ImageDraw.Draw(img); F = lambda n, s: _fuente(n, int(s * S))
-    def centro(t, y, fo, fill=(10, 10, 10)): dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
+    def centro(t, y, fo, fill=TIN): dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
     centro(titulo or provincia, 250, F("Bold", 330)); centro(subtitulo or "Uso y Cobertura", 640, F("Regular", 105)); centro(str(anio), 780, F("Regular", 105))
     if pastel:
-        _pastel(img, int(CW - 900 * S), int(1330 * S), int(380 * S), pct, pal, S, F)
+        _pastel(img, int(CW - 900 * S), int(1330 * S), int(380 * S), pct, pal, S, F, T=Tm)
         dr = ImageDraw.Draw(img)
     lx = int(330 * S); ly = int(CH_ - 1350 * S)
-    dr.text((lx, ly), "Leyenda", font=F("Regular", 125), fill=(20, 20, 20)); dr.text((lx, ly + 190 * S), "Clases", font=F("Regular", 80), fill=(20, 20, 20))
+    dr.text((lx, ly), "Leyenda", font=F("Regular", 125), fill=TIN); dr.text((lx, ly + 190 * S), "Clases", font=F("Regular", 80), fill=TIN)
     for k, c in enumerate(pal):
         y = ly + (310 + k * 98) * S
         dr.rectangle([lx, y, lx + 145 * S, y + 70 * S], fill=pal[c], outline=(225, 225, 225) if c in (8, 9) else None)
-        dr.text((lx + 200 * S, y - 6 * S), NOMBRES[c], font=F("Regular", 78), fill=(20, 20, 20))
+        dr.text((lx + 200 * S, y - 6 * S), NOMBRES[c], font=F("Regular", 78), fill=TIN)
     if pastel:
         sil = Image.fromarray((mask * 255).astype(np.uint8)).resize((int(150 * S * w2 / max(w2, h2)) or 1, int(150 * S * h2 / max(w2, h2)) or 1), Image.LANCZOS)
-        img.paste(Image.new("RGB", sil.size, (0, 0, 0)), (int(CW - 640 * S), int(CH_ - 470 * S)), sil)
+        img.paste(Image.new("RGB", sil.size, (0, 0, 0) if not Tm["oscuro"] else TIN), (int(CW - 640 * S), int(CH_ - 470 * S)), sil)
         for k, c in enumerate(pal):
             r_, c_ = divmod(k, 4); dr.rectangle([CW - (380 - c_ * 62) * S, CH_ - (470 - r_ * 62) * S, CW - (322 - c_ * 62) * S, CH_ - (412 - r_ * 62) * S], fill=pal[c])
-    cred = f"Fuente: Esri Land Cover {anio} (Sentinel-2, 10 m) y {nombre_dem(dem)} | Límite: {fuente_lim}" + (f" | {autor}" if autor else "") + " | Blender+Claude"
-    centro(cred, (CH_ / S) - 170, F("Regular", 62), fill=(30, 30, 30))
-    extra = cc.fuentes_capas(pueblos, picos, montanas, rios, construida)
-    if extra: centro("Capas: " + "; ".join(extra), (CH_ / S) - 90, F("Regular", 62), fill=(30, 30, 30))
+    cred = f"Fuente: Esri Land Cover {anio} (Sentinel-2, 10 m) y {nombre_dem(dem)} | Límite: {fuente_lim}" + (f" | {autor}" if autor else "")
+    extra = cc.fuentes_capas(pueblos, picos, montanas, rios, construida); capas_txt = ("Capas: " + "; ".join(extra)) if extra else ""
+    tam = 62
+    while tam > 34 and max(dr.textlength(t, font=F("Regular", tam)) for t in (cred, capas_txt)) > 0.94 * CW: tam -= 1   # que los créditos quepan en el ancho
+    centro(cred, (CH_ / S) - 170, F("Regular", tam))
+    if extra: centro(capas_txt, (CH_ / S) - 90, F("Regular", tam))
     img.convert("RGB").save(salida, quality=93)
     print("listo:", salida, img.size)
     if mostrar:
@@ -358,10 +394,10 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2025, dem=
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("provincia"); ap.add_argument("-o", "--salida")
-    ap.add_argument("--anio", type=int, default=2025); ap.add_argument("--dem"); ap.add_argument("--autor", default=None)
+    ap.add_argument("--anio", type=int, default=2025); ap.add_argument("--dem"); ap.add_argument("--autor", default=None); ap.add_argument("--fondo", default=None, help="blanco, crema, gris claro, arena, gris oscuro, azul noche, negro o #rrggbb")
     ap.add_argument("--trabajo", default="trabajo_cobertura"); ap.add_argument("--quitar", type=int, nargs="*", default=[]); ap.add_argument("--limites"); ap.add_argument("--campo-limites"); ap.add_argument("--titulo"); ap.add_argument("--subtitulo")
     ap.add_argument("--pueblos", type=int, default=0); ap.add_argument("--picos", type=int, default=0); ap.add_argument("--montanas", type=int, default=0)
     ap.add_argument("--rios", action="store_true"); ap.add_argument("--construida", action="store_true"); ap.add_argument("--datos", default="datos_capas"); a = ap.parse_args()
     generar(a.provincia, a.salida, a.trabajo, a.anio, a.dem, a.autor, mostrar=False, quitar_clases=tuple(a.quitar),
             limites=dict(archivo=a.limites, campo=a.campo_limites) if a.limites else None, titulo=a.titulo, subtitulo=a.subtitulo,
-            pueblos=a.pueblos, picos=a.picos, montanas=a.montanas, rios=a.rios, construida=a.construida, carpeta_datos=a.datos)
+            pueblos=a.pueblos, picos=a.picos, montanas=a.montanas, rios=a.rios, construida=a.construida, carpeta_datos=a.datos, fondo=a.fondo)

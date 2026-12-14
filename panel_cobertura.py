@@ -5,6 +5,7 @@
 
 Tipos: mapa con pastel (relieve sombreado + gráfico), póster (hoja con leyenda y escala; relieve opcional con Blender) y mapa 3D con Blender.
 Capas opcionales sobre el mapa con pastel y el póster: pueblos, picos, montañas, ríos y huella construida (el 3D no las admite todavía).
+Fondo a elegir para todos los tipos (blanco, crema, gris claro, arena, gris oscuro, azul noche, negro o un color propio); con fondo oscuro el texto pasa a claro.
 Los límites son los oficiales del IGN (provincias.gpkg)."""
 import os, shutil, subprocess, time, traceback
 
@@ -14,6 +15,9 @@ DEMS = {"Copernicus GLO-30 (30 m)": "cop30", "GEM-15 de Google (15 m, más detal
 CALIDAD_POSTER = {"borrador (3000 px)": 3000, "buena (4500 px)": 4500, "impresión 30 cm (6000 px)": 6000}
 CALIDAD_3D = {"borrador (1800 px, 16 muestras)": (1800, 16), "buena (3000 px, 32 muestras)": (3000, 32), "alta (3600 px, 40 muestras)": (3600, 40)}
 ANIOS = list(range(2025, 2016, -1))
+# fondo: None = el de cada tipo (blanco en el mapa con pastel y el 3D, crema en el póster)
+FONDOS_PANEL = [("automático (blanco; crema en el póster)", None), ("blanco", "blanco"), ("crema", "crema"), ("gris claro", "gris claro"), ("arena", "arena"),
+                ("gris oscuro", "gris oscuro"), ("azul noche", "azul noche"), ("negro", "negro"), ("color propio…", "propio")]
 
 
 def provincias():
@@ -34,7 +38,7 @@ def nombre_gpu():
 COMO_PONER_GPU = "Entorno de ejecución → Cambiar tipo de entorno → Acelerador de hardware: GPU T4 → Guardar"
 MSG_SIN_GPU = ("Esta sesión de Colab no tiene GPU y este mapa usa Blender, que por CPU tarda muchísimo más. "
                f"Cambia a GPU: {COMO_PONER_GPU}, y vuelve a ejecutar desde la celda 1. "
-               "Si de verdad quieres seguir por CPU, marca «Permitir CPU» en el panel (o PERMITIR_CPU en la celda 3) y vuelve a generar.")
+               "Si de verdad quieres seguir por CPU, marca «Permitir CPU» en el panel y vuelve a generar.")
 
 
 class SinGPU(RuntimeError):
@@ -51,8 +55,9 @@ def revisar_gpu(usa_blender, permitir_cpu=False):
 
 def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, titulo=None, subtitulo=None, autor=None, progreso=None, blender=None, gpu=None,
                 carpeta="salidas_cobertura", trabajo="trabajo_cobertura", carpeta_datos="datos_capas",
-                pueblos=0, picos=0, montanas=0, rios=False, construida=False, relieve_bl=False, orientacion="auto"):
+                pueblos=0, picos=0, montanas=0, rios=False, construida=False, relieve_bl=False, orientacion="auto", fondo=None):
     """Genera UN mapa y devuelve la ruta del archivo. tipo: "pastel", "poster" o "3d". Las capas (pueblos…construida) valen para "pastel" y "poster".
+    fondo: None = el de cada tipo; o "blanco", "crema", "gris claro", "arena", "gris oscuro", "azul noche", "negro" o "#rrggbb".
     gpu=None (por defecto): Blender usa la GPU siempre que la sesión tenga una."""
     if gpu is None: gpu = bool(nombre_gpu())
     import mapa_cobertura as mc, mapa_poster as mp
@@ -62,20 +67,20 @@ def generar_una(provincia, tipo="pastel", anio=2025, dem="cop30", calidad=None, 
     if tipo == "pastel":
         sal = os.path.join(carpeta, f"mapa_{slug}_cobertura.jpg")
         mc.generar(provincia, salida=sal, trabajo=trabajo, anio=anio, dem=dem, autor=autor, mostrar=False, limites=LIMITES, titulo=titulo or None, subtitulo=subtitulo or None,
-                   pueblos=pueblos, picos=picos, montanas=montanas, rios=rios, construida=construida, carpeta_datos=carpeta_datos)
+                   pueblos=pueblos, picos=picos, montanas=montanas, rios=rios, construida=construida, carpeta_datos=carpeta_datos, fondo=fondo)
     elif tipo == "poster":
         sal = os.path.join(carpeta, f"poster_{slug}_cobertura.jpg")
         ancho_bl, muestras_bl = {"borrador (3000 px)": (2400, 16), "buena (4500 px)": (3000, 32)}.get(calidad, (3600, 40))   # calidad del render de Blender
         mp.generar_poster(provincia, salida=sal, trabajo=trabajo, anio=anio, dem=dem, limites=LIMITES, titulo=titulo or None, subtitulo=subtitulo or "Uso y Cobertura",
                           orientacion=orientacion, lado_largo=CALIDAD_POSTER.get(calidad, 6000), elaboracion=autor or None, mostrar=False,
                           blender=blender if relieve_bl else None, gpu=gpu, ancho_render=ancho_bl, muestras=muestras_bl,
-                          pueblos=pueblos, picos=picos, montanas=montanas, rios=rios, construida=construida, carpeta_datos=carpeta_datos)
+                          pueblos=pueblos, picos=picos, montanas=montanas, rios=rios, construida=construida, carpeta_datos=carpeta_datos, fondo=fondo)
     else:
         import mapa_blender as mb
         ancho, muestras = CALIDAD_3D.get(calidad, (1800, 16))
         sal = os.path.join(carpeta, f"mapa_{slug}_cobertura_blender.jpg")
         mb.generar_blender(provincia, salida=sal, trabajo=trabajo + "_bl", anio=anio, dem=dem, autor=autor, ancho=ancho, muestras=muestras, gpu=gpu, blender=blender,
-                           mostrar=False, limites=LIMITES)
+                           mostrar=False, limites=LIMITES, fondo=fondo)
     P(1.0, "Listo"); return sal
 
 
@@ -83,16 +88,23 @@ def mostrar(carpeta="salidas_cobertura"):
     import ipywidgets as W
     from IPython.display import display, Image as IPImage, clear_output
     estado = dict(blender=None, gpu=nombre_gpu())
-    est = {"description_width": "120px"}; ancho = W.Layout(width="440px")
-    dd_prov = W.Dropdown(options=provincias(), description="Provincia", layout=ancho, style=est)
+    est = {"description_width": "120px"}
+    ancho = lambda: W.Layout(width="440px")          # un Layout propio por control: si lo compartieran, ocultar uno los ocultaría a todos
+    import mapa_cobertura as mc
+    dd_prov = W.Dropdown(options=provincias(), description="Provincia", layout=ancho(), style=est)
+    t_otra = W.Text(value="", description="Unir (opcional)", placeholder="p. ej. Santo Domingo + Distrito Nacional", layout=ancho(), style=est)
     tb_tipo = W.ToggleButtons(options=[("Mapa con pastel", "pastel"), ("Póster", "poster"), ("3D (Blender)", "3d")], description="Tipo", style={"description_width": "120px", "button_width": "150px"})
     dd_anio = W.Dropdown(options=ANIOS, value=2025, description="Año (Esri)", layout=W.Layout(width="260px"), style=est)
-    dd_dem = W.Dropdown(options=list(DEMS.items()), value="cop30", description="Relieve (DEM)", layout=ancho, style=est)
-    dd_cal = W.Dropdown(options=list(CALIDAD_POSTER), value="impresión 30 cm (6000 px)", description="Calidad", layout=ancho, style=est)
+    dd_dem = W.Dropdown(options=list(DEMS.items()), value="cop30", description="Relieve (DEM)", layout=ancho(), style=est)
+    dd_cal = W.Dropdown(options=list(CALIDAD_POSTER), value="impresión 30 cm (6000 px)", description="Calidad", layout=ancho(), style=est)
     dd_ori = W.Dropdown(options=[("automática", "auto"), ("vertical", "vertical"), ("horizontal", "horizontal")], description="Orientación", layout=W.Layout(width="300px"), style=est)
-    t_tit = W.Text(value="", description="Título", placeholder="vacío = nombre de la provincia", layout=ancho, style=est)
-    t_sub = W.Text(value="", description="Subtítulo", placeholder="vacío = el de cada tipo de mapa", layout=ancho, style=est)
-    t_aut = W.Text(value="", description="Elaboración", placeholder="vacío = el valor por defecto", layout=ancho, style=est)
+    t_tit = W.Text(value="", description="Título", placeholder="vacío = nombre de la provincia", layout=ancho(), style=est)
+    t_sub = W.Text(value="", description="Subtítulo", placeholder="vacío = el de cada tipo de mapa", layout=ancho(), style=est)
+    t_aut = W.Text(value=mc.AUTOR, description="Elaboración", placeholder="vacío = sin firma en los créditos", layout=ancho(), style=est)
+    dd_fondo = W.Dropdown(options=FONDOS_PANEL, value=None, description="Fondo", layout=ancho(), style=est)
+    cp_fondo = W.ColorPicker(value="#f5f0e4", description="Color propio", concise=False, layout=W.Layout(width="300px", display="none"), style=est)
+    def cambia_fondo(_): cp_fondo.layout.display = "" if dd_fondo.value == "propio" else "none"
+    dd_fondo.observe(cambia_fondo, names="value")
     cb_pueblos = W.Checkbox(value=False, description="Pueblos", indent=False); cb_picos = W.Checkbox(value=False, description="Picos", indent=False)
     cb_mont = W.Checkbox(value=False, description="Montañas", indent=False); cb_rios = W.Checkbox(value=False, description="Ríos", indent=False)
     cb_cons = W.Checkbox(value=False, description="Huella construida", indent=False)
@@ -153,11 +165,13 @@ def mostrar(carpeta="salidas_cobertura"):
                 if necesita_bl and estado.get("blender") is None:
                     import mapa_blender as mb
                     print("Instalando Blender (una sola vez por sesión, ≈1 min)…"); estado["blender"] = mb.instalar_blender()
-                print(f"Generando {dict(pastel='mapa con pastel', poster='póster').get(tipo, '3D')} de {dd_prov.label} ({dd_anio.value})…")
+                fondo = cp_fondo.value if dd_fondo.value == "propio" else dd_fondo.value
+                if t_otra.value.strip(): prov = t_otra.value.strip()          # unir unidades: "Santo Domingo + Distrito Nacional"
+                print(f"Generando {dict(pastel='mapa con pastel', poster='póster').get(tipo, '3D')} de {t_otra.value.strip() or dd_prov.label} ({dd_anio.value})…")
                 sal = generar_una(prov, tipo, dd_anio.value, dd_dem.value, dd_cal.value, t_tit.value.strip() or None, t_sub.value.strip() or None, t_aut.value.strip() or None,
                                   progreso=prog, blender=estado["blender"], gpu=bool(estado["gpu"]), carpeta=carpeta,
                                   pueblos=(n_pue.value if cb_pueblos.value else 0), picos=(n_pic.value if cb_picos.value else 0), montanas=(3 if cb_mont.value else 0),
-                                  rios=cb_rios.value, construida=cb_cons.value, relieve_bl=cb_bl.value, orientacion=dd_ori.value)
+                                  rios=cb_rios.value, construida=cb_cons.value, relieve_bl=cb_bl.value, orientacion=dd_ori.value, fondo=fondo)
                 from PIL import Image
                 Image.MAX_IMAGE_PIXELS = None
                 im = Image.open(sal); im.thumbnail((1200, 1500)); vp = os.path.join(carpeta, "_vista.jpg"); im.convert("RGB").save(vp, quality=90); display(IPImage(vp))
@@ -176,6 +190,6 @@ def mostrar(carpeta="salidas_cobertura"):
             if hist.value: descargar([os.path.join(carpeta, hist.value)])
     b_redesc.on_click(redescargar); refrescar_hist()
     panel = W.VBox([W.HTML("<h3>Mapas de uso y cobertura</h3><div style='font:12px sans-serif;color:#555'>Elige la provincia de la lista, el tipo de mapa y las capas que quieras, y pulsa <b>Generar mapa</b>. Puedes repetir con otra provincia las veces que quieras.</div>"),
-                    dd_prov, tb_tipo, W.HBox([dd_anio]), dd_dem, dd_cal, dd_ori, t_tit, t_sub, t_aut, capas_caja, cb_bl, html_gpu, W.HBox([cb_cpu, cb_desc]),
+                    dd_prov, t_otra, tb_tipo, W.HBox([dd_anio]), dd_dem, dd_cal, dd_ori, dd_fondo, cp_fondo, t_tit, t_sub, t_aut, capas_caja, cb_bl, html_gpu, W.HBox([cb_cpu, cb_desc]),
                     b_gen, barra, etq, out, W.HBox([hist, b_redesc])])
     display(panel); return dict(provincia=dd_prov, tipo=tb_tipo, generar=generar, panel=panel)
