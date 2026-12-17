@@ -362,7 +362,9 @@ def generar(provincia, salida=None, trabajo="trabajo_cobertura", anio=2025, dem=
                      caja=(ox, oy, ox + w2, oy + h2))                       # capas opcionales sobre el mapa
     dr = ImageDraw.Draw(img); F = lambda n, s: _fuente(n, int(s * S))
     def centro(t, y, fo, fill=TIN): dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
-    centro(titulo or provincia, 250, F("Bold", 330)); centro(subtitulo or "Uso y Cobertura", 640, F("Regular", 105)); centro(str(anio), 780, F("Regular", 105))
+    _tt = titulo or provincia; tam_t = 330
+    while tam_t > 120 and dr.textlength(_tt, font=F("Bold", tam_t)) > CW * 0.92: tam_t -= 5      # título que cabe en el ancho
+    centro(_tt, 250 + (330 - tam_t) * 0.35, F("Bold", tam_t)); centro(subtitulo or "Uso y Cobertura", 640, F("Regular", 105)); centro(str(anio), 780, F("Regular", 105))
     if pastel:
         _pastel(img, int(CW - 900 * S), int(1330 * S), int(380 * S), pct, pal, S, F, T=Tm)
         dr = ImageDraw.Draw(img)

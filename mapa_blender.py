@@ -156,7 +156,9 @@ def _componer(src, provincia, anio, autor, pal, pct=None, nombres=None, T=None, 
     img = Image.new("RGBA", (CW, CH), Tm["fondo"] + (255,)); img.alpha_composite(r, (0, sup)); img = img.convert("RGB")
     dr = ImageDraw.Draw(img); F = lambda n, s: mc._fuente(n, int(s * S))
     centro = lambda t, y, fo, fill=TIN: dr.text(((CW - dr.textlength(t, font=fo)) / 2, y * S), t, font=fo, fill=fill)
-    centro(provincia, 140, F("Bold", 300)); centro(T.get("sub1", "Uso y Cobertura"), 500, F("Regular", 95)); centro(T.get("sub2", str(anio)), 625, F("Regular", 95))
+    tam_t = 300                                                                              # el título se achica hasta caber en el ancho (nombres largos: «MARÍA TRINIDAD SÁNCHEZ»)
+    while tam_t > 110 and dr.textlength(provincia, font=F("Bold", tam_t)) > CW * 0.92: tam_t -= 5
+    centro(provincia, 140 + (300 - tam_t) * 0.35, F("Bold", tam_t)); centro(T.get("sub1", "Uso y Cobertura"), 500, F("Regular", 95)); centro(T.get("sub2", str(anio)), 625, F("Regular", 95))
     if pct:
         mc._pastel(img, int(CW - 900 * S), int(CH - 770 * S), int(380 * S), pct, pal, S, F, titulo=T.get("pastel", "% de cobertura"), T=Tm); dr = ImageDraw.Draw(img)
     lx = int(300 * S); ly = int(CH - (560 + 90 * n) * S)
